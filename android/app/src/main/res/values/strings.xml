@@ -1,3 +1,11 @@
 <resources>
-    <string name="app_name">knockKnock</string>
+    <string name="app_name">Secret Knock Club</string>
+    <string name="knock_prompt">knock knock\u2026</string>
+    <string name="welcome_back">Welcome back, boss</string>
+    <string name="lockout_message">WHO ARE YOU??</string>
+    <string name="try_again">try again\u2026</string>
+    <string name="settings_title">Settings</string>
+    <string name="threshold_label">Confidence Threshold</string>
+    <string name="re_enroll_label">Re-enroll Knock Pattern</string>
+    <string name="permission_rationale">Microphone access is needed to hear your secret knock</string>
 </resources>
