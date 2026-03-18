@@ -16,7 +16,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 sealed interface KnockEvent {
-    data class KnockDetected(val timestamp: Long) : KnockEvent
+    data class KnockDetected(val timestamp: Long, val amplitude: Float) : KnockEvent
     data class SessionComplete(val timestamps: List<Long>) : KnockEvent
 }
 
@@ -99,7 +99,7 @@ class KnockDetector(private val scope: CoroutineScope) {
                                 lastActivityTime = now
                                 knockFound = true
                                 Log.i(TAG, ">>> KNOCK #${timestamps.size} detected! amplitude=$abs timestamp=$now")
-                                channel.send(KnockEvent.KnockDetected(now))
+                                channel.send(KnockEvent.KnockDetected(now, abs))
                             }
                             break
                         }

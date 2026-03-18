@@ -37,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -70,6 +71,7 @@ fun LockScreen(
     failureAttempts: Int,
     lockoutRemainingSeconds: Int,
     knockCount: Int,
+    lastKnockAmplitude: Float,
     onToggleListening: () -> Unit,
     onLongPress: () -> Unit,
     modifier: Modifier = Modifier
@@ -87,9 +89,9 @@ fun LockScreen(
             },
         contentAlignment = Alignment.Center
     ) {
-        // Ripple effect on knock
+        // Comic bang effect on knock
         if (state == LockScreenState.LISTENING && knockCount > 0) {
-            RippleEffect(knockCount)
+            ComicBangEffect(knockCount, lastKnockAmplitude)
         }
 
         when (state) {
@@ -151,31 +153,124 @@ private fun ListeningContent(isListening: Boolean) {
     )
 }
 
+private data class BangState(
+    val xFraction: Float,
+    val yFraction: Float,
+    val rotation: Float,
+    val word: String,
+    val color: Color,
+    val baseSize: Float
+)
+
+private val bangWords = listOf("BAM!", "POW!", "BANG!", "KNOCK!", "WHAM!", "BAP!", "BOOM!")
+private val bangColors = listOf(
+    Gold,
+    Color(0xFFFF4444),
+    Color(0xFFFF8800),
+    Color.White,
+    LightPurple,
+    Color(0xFF00FF88),
+)
+
 @Composable
-private fun RippleEffect(knockCount: Int) {
-    var trigger by remember { mutableIntStateOf(0) }
-    LaunchedEffect(knockCount) { trigger = knockCount }
+private fun ComicBangEffect(knockCount: Int, amplitude: Float) {
+    // Generate a new bang for each knock
+    var bang by remember { mutableStateOf<BangState?>(null) }
 
-    val scale = remember { Animatable(0f) }
-    val rippleAlpha = remember { Animatable(0.6f) }
-
-    LaunchedEffect(trigger) {
-        scale.snapTo(0f)
-        rippleAlpha.snapTo(0.6f)
-        scale.animateTo(3f, animationSpec = tween(600))
-        rippleAlpha.animateTo(0f, animationSpec = tween(600))
+    LaunchedEffect(knockCount) {
+        // Random multiplier (0.7x to 1.5x) adds variety even when amplitudes are similar
+        val randomScale = 0.7f + Random.nextFloat() * 0.8f
+        val amplitudeNorm = amplitude.coerceIn(0.15f, 1.0f)
+        bang = BangState(
+            xFraction = 0.1f + Random.nextFloat() * 0.8f,
+            yFraction = 0.1f + Random.nextFloat() * 0.7f,
+            rotation = -30f + Random.nextFloat() * 60f,
+            word = bangWords.random(),
+            color = bangColors.random(),
+            baseSize = (amplitudeNorm * randomScale).coerceIn(0.2f, 1.3f)
+        )
     }
 
-    Canvas(
-        modifier = Modifier
-            .size(200.dp)
-            .scale(scale.value)
-            .alpha(rippleAlpha.value)
-    ) {
-        drawCircle(
-            color = Gold,
-            radius = size.minDimension / 2
+    val currentBang = bang ?: return
+
+    val scale = remember { Animatable(0f) }
+    val bangAlpha = remember { Animatable(1f) }
+    // Randomize overshoot so each bang feels different
+    val overshoot = remember { 1.0f + Random.nextFloat() * 0.3f }
+
+    LaunchedEffect(knockCount) {
+        scale.snapTo(0f)
+        bangAlpha.snapTo(1f)
+        scale.animateTo(
+            overshoot,
+            animationSpec = spring(
+                dampingRatio = Spring.DampingRatioMediumBouncy,
+                stiffness = Spring.StiffnessHigh
+            )
         )
+        delay(200)
+        bangAlpha.animateTo(0f, animationSpec = tween(300))
+    }
+
+    // Much wider size range: 100dp to 320dp
+    val sizeDp = (100 + 170 * currentBang.baseSize).dp
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        // Starburst + text
+        Box(
+            modifier = Modifier
+                .offset(
+                    x = (currentBang.xFraction * 300 - 150).dp,
+                    y = (currentBang.yFraction * 600 - 300).dp
+                )
+                .align(Alignment.Center)
+                .scale(scale.value)
+                .alpha(bangAlpha.value)
+        ) {
+            // Starburst background
+            Canvas(
+                modifier = Modifier
+                    .size(sizeDp)
+                    .align(Alignment.Center)
+                    .rotate(currentBang.rotation)
+            ) {
+                val cx = size.width / 2
+                val cy = size.height / 2
+                val outerR = size.minDimension / 2
+                val innerR = outerR * 0.55f
+                val points = 12
+
+                val path = androidx.compose.ui.graphics.Path().apply {
+                    for (i in 0 until points * 2) {
+                        val r = if (i % 2 == 0) outerR else innerR
+                        val angle = Math.PI * i / points - Math.PI / 2
+                        val px = (cx + r * kotlin.math.cos(angle)).toFloat()
+                        val py = (cy + r * kotlin.math.sin(angle)).toFloat()
+                        if (i == 0) moveTo(px, py) else lineTo(px, py)
+                    }
+                    close()
+                }
+
+                // Black border
+                drawPath(
+                    path = path,
+                    color = Color.Black,
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 6f)
+                )
+                // Filled starburst
+                drawPath(path = path, color = currentBang.color)
+            }
+
+            // Bang text
+            Text(
+                text = currentBang.word,
+                color = Color.Black,
+                fontSize = (16 + 30 * currentBang.baseSize).sp,
+                fontWeight = FontWeight.Black,
+                fontStyle = FontStyle.Italic,
+                modifier = Modifier.align(Alignment.Center)
+            )
+        }
     }
 }
 

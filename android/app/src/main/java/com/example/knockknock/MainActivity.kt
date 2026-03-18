@@ -98,6 +98,7 @@ private fun SecretKnockApp() {
             failureAttempts = 0,
             lockoutRemainingSeconds = 0,
             knockCount = 0,
+            lastKnockAmplitude = 0f,
             onToggleListening = {
                 permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
             },
@@ -126,6 +127,7 @@ private fun KnockListeningScreen(onLongPress: () -> Unit) {
     var failureAttempts by remember { mutableIntStateOf(0) }
     var lockoutSeconds by remember { mutableIntStateOf(0) }
     var knockCount by remember { mutableIntStateOf(0) }
+    var lastKnockAmplitude by remember { mutableStateOf(0f) }
 
     // Reload threshold when returning from settings
     LaunchedEffect(Unit) {
@@ -138,8 +140,9 @@ private fun KnockListeningScreen(onLongPress: () -> Unit) {
         detector.events.collect { event ->
             when (event) {
                 is KnockEvent.KnockDetected -> {
-                    Log.d(TAG, "UI received KnockDetected, state=$screenState knockCount=${knockCount + 1}")
+                    Log.d(TAG, "UI received KnockDetected, state=$screenState knockCount=${knockCount + 1} amplitude=${event.amplitude}")
                     if (screenState == LockScreenState.LISTENING) {
+                        lastKnockAmplitude = event.amplitude
                         knockCount++
                     }
                 }
@@ -205,6 +208,7 @@ private fun KnockListeningScreen(onLongPress: () -> Unit) {
         failureAttempts = failureAttempts,
         lockoutRemainingSeconds = lockoutSeconds,
         knockCount = knockCount,
+        lastKnockAmplitude = lastKnockAmplitude,
         onToggleListening = {
             if (isListening) {
                 Log.i(TAG, "User pressed STOP")
